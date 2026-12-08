@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>내일의꿈 원고 제출</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand" id="brandHomeBtn" role="button" tabindex="0">
+        <span class="brand-badge">MAGAZINE</span>
+        <div>
+          <h1>내일의꿈 원고 제출</h1>
+          <p class="brand-sub">회차별 잡지 원고 등록 및 실시간 글자수 확인</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span id="fbStatusBadge" class="meta-pill">Firebase 미연결</span>
+        <button id="fbConfigBtn" class="btn btn-outline btn-sm">DB 설정</button>
+        <span id="editorBadge" class="editor-badge hidden">편집자 모드</span>
+        <button id="editorAuthBtn" class="btn btn-outline">편집자 로그인</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Firebase 미설정 안내 배너 -->
+    <section id="setupBanner" class="card hidden" style="margin-bottom: 20px; border-color: var(--accent);">
+      <h2 style="margin-top: 0; font-size: 18px;">🔥 Firebase 데이터베이스 연결이 필요합니다</h2>
+      <p style="margin: 6px 0 14px; font-size: 14px; color: var(--ink-muted);">
+        Firebase 콘솔에서 웹 앱을 추가한 뒤 <code>firebaseConfig</code>를 입력하거나, 저장소의 <code>firebase-config.js</code> 파일에 설정값을 채워 주세요.
+      </p>
+      <button id="openSetupBtn" class="btn btn-primary">Firebase 설정 입력하기</button>
+    </section>
+
+    <!-- 회차 목록 및 글 목록 뷰 -->
+    <section id="listView">
+      <div class="issue-bar">
+        <div class="issue-tabs-wrap">
+          <div id="issueTabs" class="issue-tabs" role="tablist"></div>
+        </div>
+        <button id="addIssueBtn" class="btn btn-secondary hidden">+ 새 회차 등록</button>
+      </div>
+
+      <div id="issueInfoCard" class="issue-info-card hidden">
+        <div class="issue-info-main">
+          <div>
+            <h2 id="issueTitleDisplay"></h2>
+            <p id="issueDescDisplay" class="issue-desc"></p>
+          </div>
+          <div class="issue-meta">
+            <span id="issueDeadlineBadge" class="meta-pill hidden"></span>
+            <span id="issueTargetBadge" class="meta-pill hidden"></span>
+            <span id="issueCountBadge" class="meta-pill"></span>
+          </div>
+        </div>
+        <div class="issue-info-actions">
+          <button id="exportIssueBtn" class="btn btn-outline btn-sm hidden">전체 원고 내보내기</button>
+          <button id="editIssueBtn" class="btn btn-outline btn-sm hidden">회차 수정</button>
+          <button id="newArticleBtn" class="btn btn-primary">+ 새 글 등록하기</button>
+        </div>
+      </div>
+
+      <div id="articleList" class="article-grid"></div>
+      <div id="emptyArticles" class="empty-state hidden">
+        <p>이 회차에 등록된 글이 아직 없습니다.</p>
+        <button id="emptyNewArticleBtn" class="btn btn-primary">첫 번째 글 등록하기</button>
+      </div>
+    </section>
+
+    <!-- 원고 작성/수정 페이지 뷰 -->
+    <section id="editorView" class="hidden">
+      <div class="editor-topbar">
+        <button id="backToListBtn" class="btn btn-outline">← 글 목록으로</button>
+        <div class="editor-topbar-right">
+          <span id="saveStateText" class="save-state">저장됨</span>
+          <button id="lockArticleBtn" class="btn btn-outline btn-sm" title="잠금 후 목록으로 나가기">🔒 페이지 잠금</button>
+          <button id="saveArticleBtn" class="btn btn-primary">저장하기</button>
+        </div>
+      </div>
+
+      <div class="editor-layout">
+        <div class="editor-main card">
+          <div class="editor-issue-label" id="editorIssueLabel"></div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="artTitleInput">글 제목</label>
+              <input type="text" id="artTitleInput" placeholder="원고 제목을 입력하세요" />
+            </div>
+            <div class="form-group">
+              <label for="artCategoryInput">코너 / 분야</label>
+              <input type="text" id="artCategoryInput" placeholder="예: 커버스토리, 에세이, 인터뷰" />
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="artAuthorInput">등록자 (필명/성함)</label>
+              <input type="text" id="artAuthorInput" placeholder="작성자 이름" />
+            </div>
+            <div class="form-group">
+              <label for="artStatusSelect">제출 상태</label>
+              <select id="artStatusSelect">
+                <option value="draft">작성중 (임시저장)</option>
+                <option value="submitted">제출완료 (최종본)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <div class="label-with-hint">
+              <label for="artContentInput">원고 본문</label>
+              <span class="hint-text">글을 입력하거나 붙여넣으면 오른쪽(모바일은 아래)에 글자수가 실시간 표시됩니다.</span>
+            </div>
+            <textarea
+              id="artContentInput"
+              rows="18"
+              placeholder="이곳에 원고 내용을 작성하거나 붙여넣으세요..."
+            ></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="artNoteInput">편집자 전달 메모 (선택)</label>
+            <input type="text" id="artNoteInput" placeholder="사진 첨부 여부, 참고 사항 등" />
+          </div>
+        </div>
+
+        <aside class="editor-sidebar">
+          <!-- 실시간 글자수 카드 -->
+          <div class="card counter-card">
+            <h3>실시간 글자수</h3>
+            <div class="counter-primary">
+              <div class="counter-box">
+                <span class="counter-label">공백 포함</span>
+                <strong id="countWithSpaces" class="counter-value">0</strong>
+                <span class="counter-unit">자</span>
+              </div>
+              <div class="counter-box">
+                <span class="counter-label">공백 제외</span>
+                <strong id="countWithoutSpaces" class="counter-value accent">0</strong>
+                <span class="counter-unit">자</span>
+              </div>
+            </div>
+
+            <div class="counter-secondary">
+              <div class="counter-row">
+                <span>200자 원고지 환산</span>
+                <strong id="countManuscriptPages">0.0 매</strong>
+              </div>
+              <div class="counter-row">
+                <span>줄 수 (문단)</span>
+                <strong id="countLines">0 줄</strong>
+              </div>
+            </div>
+
+            <div id="targetProgressWrap" class="target-progress hidden">
+              <div class="target-header">
+                <span>목표 글자수 (<span id="targetCharsLabel">0</span>자)</span>
+                <span id="targetPercentLabel">0%</span>
+              </div>
+              <div class="progress-track">
+                <div id="targetProgressBar" class="progress-fill"></div>
+              </div>
+              <p id="targetRemainText" class="target-remain"></p>
+            </div>
+          </div>
+
+          <!-- 부가 도구 카드 -->
+          <div class="card tools-card">
+            <h3>원고 도구</h3>
+            <div class="tools-stack">
+              <button id="copyTextBtn" class="btn btn-outline btn-full">본문 복사하기</button>
+              <button id="downloadTxtBtn" class="btn btn-outline btn-full">TXT 파일로 내려받기</button>
+              <button id="changeArtPwBtn" class="btn btn-outline btn-full">이 글의 암호 변경</button>
+              <button id="deleteArticleBtn" class="btn btn-danger-outline btn-full">이 글 삭제하기</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <!-- 모달: Firebase 설정 -->
+  <div id="fbConfigModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop"></div>
+    <div class="modal-box" style="max-width: 520px;">
+      <h3>Firebase Firestore 연결 설정</h3>
+      <p class="modal-desc">
+        Firebase 콘솔 → 프로젝트 설정 → 내 앱(웹)에서 <code>firebaseConfig</code> 객체(또는 JSON)를 복사해 아래에 붙여넣으세요.
+      </p>
+      <form id="fbConfigForm">
+        <div class="form-group">
+          <label for="fbConfigInput">firebaseConfig</label>
+          <textarea
+            id="fbConfigInput"
+            rows="8"
+            style="min-height: 160px; font-family: monospace; font-size: 13px; line-height: 1.45;"
+            placeholder='{
+  "apiKey": "...",
+  "authDomain": "...",
+  "projectId": "...",
+  "storageBucket": "...",
+  "messagingSenderId": "...",
+  "appId": "..."
+}'
+          ></textarea>
+        </div>
+        <p id="fbConfigError" class="form-error hidden"></p>
+        <div class="modal-actions">
+          <button type="button" id="fbConfigClearBtn" class="btn btn-danger-outline">연결 초기화</button>
+          <div class="modal-actions-right">
+            <button type="button" class="btn btn-outline modal-close">취소</button>
+            <button type="submit" class="btn btn-primary">연결 및 저장</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 모달: 글 접근 암호 입력 -->
+  <div id="unlockModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop"></div>
+    <div class="modal-box">
+      <h3>🔒 원고 페이지 접근 인증</h3>
+      <p id="unlockModalDesc" class="modal-desc"></p>
+      <form id="unlockForm">
+        <div class="form-group">
+          <label for="unlockPasswordInput">등록자 암호</label>
+          <input type="password" id="unlockPasswordInput" placeholder="암호를 입력하세요" required />
+        </div>
+        <p id="unlockError" class="form-error hidden"></p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline modal-close">취소</button>
+          <button type="submit" class="btn btn-primary">페이지 열기</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 모달: 새 글 등록 -->
+  <div id="newArticleModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop"></div>
+    <div class="modal-box">
+      <h3>새 원고 등록</h3>
+      <p class="modal-desc">글을 등록할 때 설정한 암호를 입력해야만 본인 원고 페이지에 접근할 수 있습니다.</p>
+      <form id="newArticleForm">
+        <div class="form-group">
+          <label for="newArtTitle">글 제목 *</label>
+          <input type="text" id="newArtTitle" placeholder="예: 봄을 기다리는 마음" required />
+        </div>
+        <div class="form-group">
+          <label for="newArtAuthor">등록자 이름 *</label>
+          <input type="text" id="newArtAuthor" placeholder="예: 김민수" required />
+        </div>
+        <div class="form-group">
+          <label for="newArtCategory">코너 / 분야</label>
+          <input type="text" id="newArtCategory" placeholder="예: 에세이, 칼럼, 인터뷰" />
+        </div>
+        <div class="form-group">
+          <label for="newArtPassword">페이지 접근 암호 (4자 이상) *</label>
+          <input type="password" id="newArtPassword" placeholder="본인만 알 수 있는 암호" minlength="4" required />
+        </div>
+        <p id="newArtError" class="form-error hidden"></p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline modal-close">취소</button>
+          <button type="submit" class="btn btn-primary">등록하고 작성하기</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 모달: 회차 생성 / 수정 -->
+  <div id="issueModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop"></div>
+    <div class="modal-box">
+      <h3 id="issueModalTitle">새 회차 등록</h3>
+      <form id="issueForm">
+        <div class="form-group">
+          <label for="issueTitleInput">회차 이름 *</label>
+          <input type="text" id="issueTitleInput" placeholder="예: 제2호 (2027년 신년호)" required />
+        </div>
+        <div class="form-group">
+          <label for="issueDescInput">회차 안내 문구</label>
+          <input type="text" id="issueDescInput" placeholder="예: 이번 호 주제는 '새로운 시작'입니다." />
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="issueDeadlineInput">마감일</label>
+            <input type="date" id="issueDeadlineInput" />
+          </div>
+          <div class="form-group">
+            <label for="issueTargetInput">권장 글자수 (공백 포함)</label>
+            <input type="number" id="issueTargetInput" min="0" step="100" placeholder="예: 2000" />
+          </div>
+        </div>
+        <p id="issueError" class="form-error hidden"></p>
+        <div class="modal-actions">
+          <button type="button" id="deleteIssueBtn" class="btn btn-danger-outline hidden">회차 삭제</button>
+          <div class="modal-actions-right">
+            <button type="button" class="btn btn-outline modal-close">취소</button>
+            <button type="submit" class="btn btn-primary">저장</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 모달: 편집자 로그인 -->
+  <div id="editorLoginModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop"></div>
+    <div class="modal-box">
+      <h3>편집자 로그인</h3>
+      <p class="modal-desc">편집자로 로그인하면 회차를 추가/수정하고 모든 원고를 열람할 수 있습니다.</p>
+      <form id="editorLoginForm">
+        <div class="form-group">
+          <label for="editorPwInput">편집자 암호</label>
+          <input type="password" id="editorPwInput" placeholder="기본 암호: dream2026" required />
+        </div>
+        <p id="editorLoginError" class="form-error hidden"></p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline modal-close">취소</button>
+          <button type="submit" class="btn btn-primary">로그인</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="./firebase-config.js"></script>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
