@@ -1175,8 +1175,11 @@ el("modeEditBtn").addEventListener("click", () => setEditorMode("edit"));
 el("modePreviewBtn").addEventListener("click", () => setEditorMode("preview"));
 
 // ==========================================
-// 글 파일 첨부 (Firestore 서브컬렉션)
+// 글 파일 첨부 (Firestore 분할 저장 · 최대 10MB)
 // ==========================================
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024; // 10MB
+const CHUNK_CHAR_SIZE = 700000; // Firestore 1MiB 문서 제한 안전 마진
+
 function formatBytes(bytes) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -1194,14 +1197,15 @@ function readFileAsDataUrl(file) {
 
 async function compressImageIfNeeded(file) {
   const dataUrl = await readFileAsDataUrl(file);
-  if (file.size <= 450 * 1024) {
+  // 4MB 이하 이미지는 원본 화질 그대로 저장
+  if (file.size <= 4 * 1024 * 1024) {
     return { dataUrl, size: file.size, type: file.type };
   }
 
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
-      const maxDim = 1600;
+      const maxDim = 2400;
       let { width, height } = img;
       if (width > maxDim || height > maxDim) {
         const ratio = Math.min(maxDim / width, maxDim / height);
@@ -1213,13 +1217,23 @@ async function compressImageIfNeeded(file) {
       canvas.height = height;
       const ctx = canvas.getContext("2d");
       ctx.drawImage(img, 0, 0, width, height);
-      const compressed = canvas.toDataURL("image/jpeg", 0.82);
+      const compressed = canvas.toDataURL("image/jpeg", 0.88);
       const approxBytes = Math.round((compressed.length * 3) / 4);
       resolve({ dataUrl: compressed, size: approxBytes, type: "image/jpeg" });
     };
     img.onerror = () => reject(new Error("이미지 처리에 실패했습니다."));
     img.src = dataUrl;
   });
+}
+
+async function resolveAttachmentDataUrl(articleId, att) {
+  if (att.dataUrl) return att.dataUrl;
+  if (!att.chunk_count) return "";
+  const chunksSnap = await getDocs(collection(state.db, "articles", articleId, "attachments", att.id, "chunks"));
+  const ordered = chunksSnap.docs
+    .map((d) => d.data())
+    .sort((a, b) => (a.index || 0) - (b.index || 0));
+  return ordered.map((c) => c.data || "").join("");
 }
 
 async function loadAttachments(articleId) {
@@ -1241,13 +1255,14 @@ async function loadAttachments(articleId) {
       return;
     }
 
-    items.forEach((att) => {
+    for (const att of items) {
       const row = document.createElement("div");
       row.className = "attachment-item";
       const isImg = (att.type || "").startsWith("image/");
-      const thumbHtml = isImg
-        ? `<img src="${att.dataUrl}" alt="${escapeHtml(att.name)}" class="attachment-thumb" />`
-        : `<span>📄</span>`;
+      const thumbSrc = att.thumbDataUrl || att.dataUrl || "";
+      const thumbHtml = isImg && thumbSrc
+        ? `<img src="${thumbSrc}" alt="${escapeHtml(att.name)}" class="attachment-thumb" />`
+        : `<span>${isImg ? "🖼️" : "📄"}</span>`;
 
       row.innerHTML = `
         <div class="attachment-info">
@@ -1256,20 +1271,43 @@ async function loadAttachments(articleId) {
           <span class="attachment-size">(${formatBytes(att.size || 0)})</span>
         </div>
         <div class="attachment-actions">
-          <a href="${att.dataUrl}" download="${escapeHtml(att.name)}" class="btn btn-outline btn-sm">받기</a>
+          <button type="button" class="btn btn-outline btn-sm att-download-btn">받기</button>
           <button type="button" class="btn btn-danger-outline btn-sm att-delete-btn">삭제</button>
         </div>
       `;
 
+      row.querySelector(".att-download-btn").addEventListener("click", async () => {
+        try {
+          statusEl.textContent = `'${att.name}' 다운로드 준비 중...`;
+          const fullUrl = await resolveAttachmentDataUrl(articleId, att);
+          if (!fullUrl) {
+            showToast("파일 데이터를 불러올 수 없습니다.");
+            return;
+          }
+          const a = document.createElement("a");
+          a.href = fullUrl;
+          a.download = att.name;
+          a.click();
+        } catch (err) {
+          showToast(`다운로드 실패: ${err.message}`);
+        } finally {
+          statusEl.textContent = "";
+        }
+      });
+
       row.querySelector(".att-delete-btn").addEventListener("click", async () => {
         if (!confirm(`'${att.name}' 첨부 파일을 삭제할까요?`)) return;
-        await deleteDoc(doc(state.db, "articles", articleId, "attachments", att.id));
+        const chunksSnap = await getDocs(collection(state.db, "articles", articleId, "attachments", att.id, "chunks"));
+        const batch = writeBatch(state.db);
+        chunksSnap.forEach((cDoc) => batch.delete(cDoc.ref));
+        batch.delete(doc(state.db, "articles", articleId, "attachments", att.id));
+        await batch.commit();
         await loadAttachments(articleId);
         showToast("첨부 파일이 삭제되었습니다.");
       });
 
       listEl.appendChild(row);
-    });
+    }
   } catch (err) {
     statusEl.textContent = `첨부 파일 불러오기 실패: ${err.message}`;
   }
@@ -1290,14 +1328,15 @@ el("artFileInput").addEventListener("change", async (e) => {
 
   try {
     for (const file of files) {
+      if (file.size > MAX_ATTACHMENT_BYTES) {
+        showToast(`'${file.name}'은(는) 10MB를 초과하여 첨부할 수 없습니다.`);
+        continue;
+      }
+
       let prepared;
       if (file.type.startsWith("image/")) {
         prepared = await compressImageIfNeeded(file);
       } else {
-        if (file.size > 700 * 1024) {
-          showToast(`'${file.name}'은 700KB를 초과하여 첨부할 수 없습니다.`);
-          continue;
-        }
         prepared = {
           dataUrl: await readFileAsDataUrl(file),
           size: file.size,
@@ -1305,18 +1344,38 @@ el("artFileInput").addEventListener("change", async (e) => {
         };
       }
 
-      if (prepared.dataUrl.length > 950 * 1024) {
-        showToast(`'${file.name}' 용량이 너무 커서 저장할 수 없습니다.`);
-        continue;
-      }
+      const now = new Date().toISOString();
+      const attCol = collection(state.db, "articles", state.currentArticle.id, "attachments");
 
-      await addDoc(collection(state.db, "articles", state.currentArticle.id, "attachments"), {
-        name: file.name,
-        type: prepared.type,
-        size: prepared.size,
-        dataUrl: prepared.dataUrl,
-        created_at: new Date().toISOString(),
-      });
+      if (prepared.dataUrl.length <= CHUNK_CHAR_SIZE) {
+        await addDoc(attCol, {
+          name: file.name,
+          type: prepared.type,
+          size: prepared.size,
+          dataUrl: prepared.dataUrl,
+          chunk_count: 0,
+          created_at: now,
+        });
+      } else {
+        // 큰 파일은 700KB 단위로 분할 저장
+        const totalChunks = Math.ceil(prepared.dataUrl.length / CHUNK_CHAR_SIZE);
+        const attRef = await addDoc(attCol, {
+          name: file.name,
+          type: prepared.type,
+          size: prepared.size,
+          chunk_count: totalChunks,
+          created_at: now,
+        });
+
+        for (let i = 0; i < totalChunks; i++) {
+          statusEl.textContent = `'${file.name}' 업로드 중... (${i + 1}/${totalChunks})`;
+          const slice = prepared.dataUrl.slice(i * CHUNK_CHAR_SIZE, (i + 1) * CHUNK_CHAR_SIZE);
+          await setDoc(doc(state.db, "articles", state.currentArticle.id, "attachments", attRef.id, "chunks", String(i)), {
+            index: i,
+            data: slice,
+          });
+        }
+      }
     }
     await loadAttachments(state.currentArticle.id);
     showToast("파일이 첨부되었습니다.");
