@@ -232,6 +232,7 @@ function renderSessionUI() {
   el("editorBadge").classList.toggle("hidden", !isEditor);
   el("fbStatusBadge").classList.toggle("hidden", !isEditor);
   el("fbConfigBtn").classList.toggle("hidden", !isEditor);
+  el("changeEditorPwBtn").classList.toggle("hidden", !isEditor || !state.connected);
   el("addIssueBtn").classList.toggle("hidden", !isEditor || !state.connected);
   el("emptyAddIssueBtn").classList.toggle("hidden", !isEditor || !state.connected);
   el("editIssueBtn").classList.toggle("hidden", !isEditor);
@@ -469,6 +470,8 @@ async function openArticleEditor(articleId) {
 
   updateCounterUI();
   setDirty(false);
+  if (typeof setEditorMode === "function") setEditorMode("edit");
+  if (typeof loadAttachments === "function") loadAttachments(articleId);
 
   el("listView").classList.add("hidden");
   el("editorView").classList.remove("hidden");
@@ -834,10 +837,6 @@ function openFbConfigModal() {
 
 el("fbConfigBtn").addEventListener("click", openFbConfigModal);
 el("openSetupBtn").addEventListener("click", openFbConfigModal);
-el("editorModalDbBtn").addEventListener("click", () => {
-  closeAllModals();
-  openFbConfigModal();
-});
 
 el("fbConfigForm").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -1070,4 +1069,242 @@ el("openExternalSpellerBtn").addEventListener("click", async () => {
     showToast("원고 본문을 복사했습니다. 열린 검사기에 붙여넣기(Ctrl+V)하세요.");
   } catch {}
   window.open("https://nara-speller.co.kr/speller/", "_blank", "noopener");
+});
+
+// ==========================================
+// 편집자 암호 변경
+// ==========================================
+el("changeEditorPwBtn").addEventListener("click", () => {
+  if (!state.session.editor) return;
+  el("newEditorPwInput").value = "";
+  el("confirmEditorPwInput").value = "";
+  el("editorPwError").classList.add("hidden");
+  openModal("editorPwModal");
+  setTimeout(() => el("newEditorPwInput").focus(), 50);
+});
+
+el("editorPwForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const errEl = el("editorPwError");
+  errEl.classList.add("hidden");
+
+  const pw1 = el("newEditorPwInput").value.trim();
+  const pw2 = el("confirmEditorPwInput").value.trim();
+
+  if (pw1.length < 4) {
+    errEl.textContent = "암호는 4자 이상이어야 합니다.";
+    errEl.classList.remove("hidden");
+    return;
+  }
+  if (pw1 !== pw2) {
+    errEl.textContent = "두 암호가 일치하지 않습니다.";
+    errEl.classList.remove("hidden");
+    return;
+  }
+
+  try {
+    await setDoc(doc(state.db, "settings", "editor"), {
+      password_hash: await hashPassword(pw1),
+      updated_at: new Date().toISOString(),
+    });
+    closeAllModals();
+    showToast("편집자 암호가 변경되었습니다.");
+  } catch (err) {
+    errEl.textContent = err.message;
+    errEl.classList.remove("hidden");
+  }
+});
+
+// ==========================================
+// # 줄 진하게 미리보기 모드
+// ==========================================
+function renderArticlePreview() {
+  const text = el("artContentInput").value || "";
+  const box = el("artPreviewBox");
+  box.innerHTML = "";
+
+  if (!text.trim()) {
+    box.innerHTML = `<p class="hint-text">작성된 본문이 없습니다.</p>`;
+    return;
+  }
+
+  const lines = text.split(/\r\n|\r|\n/);
+  lines.forEach((line) => {
+    const p = document.createElement("p");
+    if (/^\s*#/.test(line)) {
+      p.className = "preview-line preview-bold-line";
+      p.textContent = line.replace(/^\s*#+\s*/, "") || " ";
+    } else {
+      p.className = "preview-line";
+      p.textContent = line || "\u00A0";
+    }
+    box.appendChild(p);
+  });
+}
+
+function setEditorMode(mode) {
+  const isPreview = mode === "preview";
+  el("modeEditBtn").classList.toggle("active", !isPreview);
+  el("modePreviewBtn").classList.toggle("active", isPreview);
+  el("artContentInput").classList.toggle("hidden", isPreview);
+  el("artPreviewBox").classList.toggle("hidden", !isPreview);
+  if (isPreview) {
+    renderArticlePreview();
+  }
+}
+
+el("modeEditBtn").addEventListener("click", () => setEditorMode("edit"));
+el("modePreviewBtn").addEventListener("click", () => setEditorMode("preview"));
+
+// ==========================================
+// 글 파일 첨부 (Firestore 서브컬렉션)
+// ==========================================
+function formatBytes(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("파일을 읽을 수 없습니다."));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function compressImageIfNeeded(file) {
+  const dataUrl = await readFileAsDataUrl(file);
+  if (file.size <= 450 * 1024) {
+    return { dataUrl, size: file.size, type: file.type };
+  }
+
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 1600;
+      let { width, height } = img;
+      if (width > maxDim || height > maxDim) {
+        const ratio = Math.min(maxDim / width, maxDim / height);
+        width = Math.round(width * ratio);
+        height = Math.round(height * ratio);
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, width, height);
+      const compressed = canvas.toDataURL("image/jpeg", 0.82);
+      const approxBytes = Math.round((compressed.length * 3) / 4);
+      resolve({ dataUrl: compressed, size: approxBytes, type: "image/jpeg" });
+    };
+    img.onerror = () => reject(new Error("이미지 처리에 실패했습니다."));
+    img.src = dataUrl;
+  });
+}
+
+async function loadAttachments(articleId) {
+  const listEl = el("attachmentList");
+  const statusEl = el("attachmentStatus");
+  listEl.innerHTML = "";
+  statusEl.textContent = "";
+
+  if (!state.connected || !articleId) return;
+
+  try {
+    const snap = await getDocs(collection(state.db, "articles", articleId, "attachments"));
+    const items = snap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (a.created_at || "").localeCompare(b.created_at || ""));
+
+    if (items.length === 0) {
+      listEl.innerHTML = `<span class="hint-text">첨부된 파일이 없습니다.</span>`;
+      return;
+    }
+
+    items.forEach((att) => {
+      const row = document.createElement("div");
+      row.className = "attachment-item";
+      const isImg = (att.type || "").startsWith("image/");
+      const thumbHtml = isImg
+        ? `<img src="${att.dataUrl}" alt="${escapeHtml(att.name)}" class="attachment-thumb" />`
+        : `<span>📄</span>`;
+
+      row.innerHTML = `
+        <div class="attachment-info">
+          ${thumbHtml}
+          <span class="attachment-name">${escapeHtml(att.name)}</span>
+          <span class="attachment-size">(${formatBytes(att.size || 0)})</span>
+        </div>
+        <div class="attachment-actions">
+          <a href="${att.dataUrl}" download="${escapeHtml(att.name)}" class="btn btn-outline btn-sm">받기</a>
+          <button type="button" class="btn btn-danger-outline btn-sm att-delete-btn">삭제</button>
+        </div>
+      `;
+
+      row.querySelector(".att-delete-btn").addEventListener("click", async () => {
+        if (!confirm(`'${att.name}' 첨부 파일을 삭제할까요?`)) return;
+        await deleteDoc(doc(state.db, "articles", articleId, "attachments", att.id));
+        await loadAttachments(articleId);
+        showToast("첨부 파일이 삭제되었습니다.");
+      });
+
+      listEl.appendChild(row);
+    });
+  } catch (err) {
+    statusEl.textContent = `첨부 파일 불러오기 실패: ${err.message}`;
+  }
+}
+
+el("addAttachmentBtn").addEventListener("click", () => {
+  if (!state.currentArticle) return;
+  el("artFileInput").value = "";
+  el("artFileInput").click();
+});
+
+el("artFileInput").addEventListener("change", async (e) => {
+  const files = Array.from(e.target.files || []);
+  if (!files.length || !state.currentArticle) return;
+
+  const statusEl = el("attachmentStatus");
+  statusEl.textContent = "파일 업로드 중...";
+
+  try {
+    for (const file of files) {
+      let prepared;
+      if (file.type.startsWith("image/")) {
+        prepared = await compressImageIfNeeded(file);
+      } else {
+        if (file.size > 700 * 1024) {
+          showToast(`'${file.name}'은 700KB를 초과하여 첨부할 수 없습니다.`);
+          continue;
+        }
+        prepared = {
+          dataUrl: await readFileAsDataUrl(file),
+          size: file.size,
+          type: file.type || "application/octet-stream",
+        };
+      }
+
+      if (prepared.dataUrl.length > 950 * 1024) {
+        showToast(`'${file.name}' 용량이 너무 커서 저장할 수 없습니다.`);
+        continue;
+      }
+
+      await addDoc(collection(state.db, "articles", state.currentArticle.id, "attachments"), {
+        name: file.name,
+        type: prepared.type,
+        size: prepared.size,
+        dataUrl: prepared.dataUrl,
+        created_at: new Date().toISOString(),
+      });
+    }
+    await loadAttachments(state.currentArticle.id);
+    showToast("파일이 첨부되었습니다.");
+  } catch (err) {
+    showToast(`첨부 실패: ${err.message}`);
+  } finally {
+    statusEl.textContent = "";
+  }
 });

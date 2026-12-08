@@ -19,6 +19,7 @@
       <div class="header-actions">
         <span id="fbStatusBadge" class="meta-pill hidden">Firebase 미연결</span>
         <button id="fbConfigBtn" class="btn btn-outline btn-sm hidden">DB 설정</button>
+        <button id="changeEditorPwBtn" class="btn btn-outline btn-sm hidden">암호 변경</button>
         <span id="editorBadge" class="editor-badge hidden">편집자 모드</span>
         <button id="editorAuthBtn" class="btn btn-outline">편집자 로그인</button>
       </div>
@@ -117,14 +118,21 @@
           <div class="form-group">
             <div class="label-with-hint">
               <label for="artContentInput">원고 본문</label>
-              <span class="hint-text">글을 입력하거나 붙여넣으면 오른쪽(모바일은 아래)에 글자수가 실시간 표시됩니다.</span>
+              <div class="editor-mode-tabs">
+                <button type="button" id="modeEditBtn" class="mode-tab active">작성하기</button>
+                <button type="button" id="modePreviewBtn" class="mode-tab">미리보기 (# 진하게)</button>
+              </div>
+            </div>
+            <div class="format-guide">
+              💡 <strong>작성 안내:</strong> 줄 맨 앞에 <code>#</code>을 붙이면 해당 줄이 <strong>진하게(굵게)</strong> 표시됩니다. (예: <code># 소제목 또는 강조할 문장</code>)
             </div>
             <textarea
               id="artContentInput"
               rows="18"
               spellcheck="true"
-              placeholder="이곳에 원고 내용을 작성하거나 붙여넣으세요..."
+              placeholder="이곳에 원고 내용을 작성하거나 붙여넣으세요...&#10;# 소제목처럼 줄 앞에 #을 붙이면 진하게 표시됩니다."
             ></textarea>
+            <div id="artPreviewBox" class="art-preview-box hidden"></div>
             <div class="editor-inline-bar">
               <div class="inline-count-text">
                 공백 포함 글자수: <strong id="inlineWithSpaces">0</strong>자
@@ -149,6 +157,19 @@
           <div class="form-group">
             <label for="artNoteInput">편집자 전달 메모 (선택)</label>
             <input type="text" id="artNoteInput" placeholder="사진 첨부 여부, 참고 사항 등" />
+          </div>
+
+          <div class="form-group attachment-section">
+            <div class="label-with-hint">
+              <label>파일 첨부 (사진 · 문서)</label>
+              <span class="hint-text">사진은 자동 최적화되며, 일반 파일은 700KB 이하까지 첨부할 수 있습니다.</span>
+            </div>
+            <div class="attachment-controls">
+              <input type="file" id="artFileInput" class="hidden" multiple />
+              <button type="button" id="addAttachmentBtn" class="btn btn-outline btn-sm">📎 파일 첨부하기</button>
+              <span id="attachmentStatus" class="hint-text"></span>
+            </div>
+            <div id="attachmentList" class="attachment-list"></div>
           </div>
         </div>
 
@@ -346,11 +367,32 @@
         </div>
         <p id="editorLoginError" class="form-error hidden"></p>
         <div class="modal-actions">
-          <button type="button" id="editorModalDbBtn" class="btn btn-outline btn-sm">DB 설정</button>
-          <div class="modal-actions-right">
-            <button type="button" class="btn btn-outline modal-close">취소</button>
-            <button type="submit" class="btn btn-primary">로그인</button>
-          </div>
+          <button type="button" class="btn btn-outline modal-close">취소</button>
+          <button type="submit" class="btn btn-primary">로그인</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 모달: 편집자 암호 변경 -->
+  <div id="editorPwModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop"></div>
+    <div class="modal-box">
+      <h3>편집자 암호 변경</h3>
+      <p class="modal-desc">편집자 로그인에 사용하는 새 암호를 입력하세요. (4자 이상)</p>
+      <form id="editorPwForm">
+        <div class="form-group">
+          <label for="newEditorPwInput">새 편집자 암호</label>
+          <input type="password" id="newEditorPwInput" minlength="4" placeholder="4자 이상 입력" required />
+        </div>
+        <div class="form-group">
+          <label for="confirmEditorPwInput">새 암호 확인</label>
+          <input type="password" id="confirmEditorPwInput" minlength="4" placeholder="한 번 더 입력" required />
+        </div>
+        <p id="editorPwError" class="form-error hidden"></p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline modal-close">취소</button>
+          <button type="submit" class="btn btn-primary">암호 변경</button>
         </div>
       </form>
     </div>
