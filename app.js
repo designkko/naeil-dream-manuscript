@@ -117,6 +117,8 @@ function updateCounterUI() {
 
   el("countWithSpaces").textContent = withSpaces.toLocaleString();
   el("countWithoutSpaces").textContent = withoutSpaces.toLocaleString();
+  el("inlineWithSpaces").textContent = withSpaces.toLocaleString();
+  el("inlineWithoutSpaces").textContent = withoutSpaces.toLocaleString();
   el("countManuscriptPages").textContent = `${pages200} 매`;
   el("countLines").textContent = `${lines.toLocaleString()} 줄`;
 
@@ -898,3 +900,174 @@ async function init() {
 }
 
 init();
+
+// ==========================================
+// 한국어 맞춤법 · 띄어쓰기 · 문장 교정 검사기
+// ==========================================
+const SPELL_RULES = [
+  { pattern: /되요/g, replace: "돼요", reason: "'되어요'의 준말은 '돼요'입니다." },
+  { pattern: /안되(?!는|고|면|니|서|어|었|겠|지)/g, replace: "안 돼", reason: "부정 부사 '안'은 띄어 쓰고, '되어'의 준말은 '돼'입니다." },
+  { pattern: /안됀/g, replace: "안 된", reason: "'안 되-'의 어간에는 '된'을 씁니다." },
+  { pattern: /됬/g, replace: "됐", reason: "'되었'의 준말은 '됐'입니다." },
+  { pattern: /몇일/g, replace: "며칠", reason: "'몇 날'을 뜻할 때는 항상 '며칠'로 적습니다." },
+  { pattern: /어떻해/g, replace: "어떡해", reason: "'어떻게 해'의 준말은 '어떡해'입니다." },
+  { pattern: /금새/g, replace: "금세", reason: "'금시에'의 준말은 '금세'입니다." },
+  { pattern: /오랫만/g, replace: "오랜만", reason: "'오래간만'의 준말은 '오랜만'입니다." },
+  { pattern: /웬지/g, replace: "왠지", reason: "'왜인지'의 준말은 '왠지'입니다." },
+  { pattern: /왠일/g, replace: "웬일", reason: "'어찌 된 일'은 '웬일'로 적습니다." },
+  { pattern: /왠만/g, replace: "웬만", reason: "'웬만하다'가 표준어입니다." },
+  { pattern: /일일히/g, replace: "일일이", reason: "부사는 '일일이'로 적습니다." },
+  { pattern: /설레임/g, replace: "설렘", reason: "'설레다'의 명사형은 '설렘'입니다." },
+  { pattern: /설레였/g, replace: "설레었", reason: "'설레-'에 '-었-'이 결합해 '설레었다(설렜다)'가 됩니다." },
+  { pattern: /바램/g, replace: "바람", reason: "'바라다'의 명사형은 '바람'입니다." },
+  { pattern: /거에요/g, replace: "거예요", reason: "'것이어요'의 준말은 '거예요'입니다." },
+  { pattern: /할께/g, replace: "할게", reason: "의지를 나타내는 어미는 '-(으)ㄹ게'입니다." },
+  { pattern: /갈께/g, replace: "갈게", reason: "의지를 나타내는 어미는 '-(으)ㄹ게'입니다." },
+  { pattern: /볼께/g, replace: "볼게", reason: "의지를 나타내는 어미는 '-(으)ㄹ게'입니다." },
+  { pattern: /깨끗히/g, replace: "깨끗이", reason: "'ㅅ' 받침 뒤에는 '-이'를 적습니다." },
+  { pattern: /곰곰히/g, replace: "곰곰이", reason: "부사 '곰곰이'가 표준어입니다." },
+  { pattern: /우연히/g, replace: "우연히", skip: true },
+  { pattern: /희안/g, replace: "희한", reason: "'희한하다'가 올바른 표기입니다." },
+  { pattern: /역활/g, replace: "역할", reason: "'역할'이 올바른 표기입니다." },
+  { pattern: /댓가/g, replace: "대가", reason: "한자어 합성어로 사이시옷 없이 '대가'로 적습니다." },
+  { pattern: /갯수/g, replace: "개수", reason: "한자어 결합으로 '개수'로 적습니다." },
+  { pattern: /촛점/g, replace: "초점", reason: "'초점'이 올바른 표기입니다." },
+  { pattern: /윗층/g, replace: "위층", reason: "거센소리 앞에서는 '위층'으로 적습니다." },
+  { pattern: /아랫층/g, replace: "아래층", reason: "거센소리 앞에서는 '아래층'으로 적습니다." },
+  { pattern: /어의없/g, replace: "어이없", reason: "'어이없다'가 올바른 표기입니다." },
+  { pattern: /문안하/g, replace: "무난하", reason: "'어려움이 없다'는 뜻은 '무난하다'입니다." },
+  { pattern: /생각컨대/g, replace: "생각건대", reason: "울림소리 뒤에서는 '생각건대'로 적습니다." },
+  { pattern: /요컨데/g, replace: "요컨대", reason: "'요컨대'가 올바른 표기입니다." },
+  { pattern: /그러므로써/g, replace: "그럼으로써", reason: "수단·도구를 뜻할 때는 '그럼으로써'를 씁니다." },
+  { pattern: /명예회손/g, replace: "명예훼손", reason: "'명예훼손'이 올바른 표기입니다." },
+  { pattern: /십시요/g, replace: "십시오", reason: "존칭 종결어미는 '-십시오'입니다." },
+  { pattern: /할수있/g, replace: "할 수 있", reason: "의존명사 '수'는 앞말과 띄어 씁니다." },
+  { pattern: /할수없/g, replace: "할 수 없", reason: "의존명사 '수'는 앞말과 띄어 씁니다." },
+  { pattern: /될수있/g, replace: "될 수 있", reason: "의존명사 '수'는 앞말과 띄어 씁니다." },
+  { pattern: /있을수/g, replace: "있을 수", reason: "의존명사 '수'는 앞말과 띄어 씁니다." },
+  { pattern: /없는것/g, replace: "없는 것", reason: "의존명사 '것'은 앞말과 띄어 씁니다." },
+  { pattern: /있는것/g, replace: "있는 것", reason: "의존명사 '것'은 앞말과 띄어 씁니다." },
+  { pattern: /하는것/g, replace: "하는 것", reason: "의존명사 '것'은 앞말과 띄어 씁니다." },
+  { pattern: /할것/g, replace: "할 것", reason: "의존명사 '것'은 앞말과 띄어 씁니다." },
+  { pattern: /같은경우/g, replace: "같은 경우", reason: "관형어 '같은'과 명사 '경우'는 띄어 씁니다." },
+  { pattern: / {2,}/g, replace: " ", reason: "연속된 불필요한 공백이 있습니다." },
+  { pattern: /\s+([,.!?])/g, replace: "$1", reason: "문장부호 앞에는 공백을 두지 않습니다." }
+];
+
+function analyzeSpellIssues(text) {
+  const issues = [];
+  for (const rule of SPELL_RULES) {
+    if (rule.skip) continue;
+    const regex = new RegExp(rule.pattern.source, rule.pattern.flags);
+    let match;
+    while ((match = regex.exec(text)) !== null) {
+      const original = match[0];
+      const suggestion = original.replace(new RegExp(rule.pattern.source), rule.replace);
+      if (original !== suggestion) {
+        issues.push({
+          index: match.index,
+          original,
+          suggestion,
+          reason: rule.reason,
+        });
+      }
+      if (match.index === regex.lastIndex) regex.lastIndex++;
+    }
+  }
+  return issues.sort((a, b) => a.index - b.index);
+}
+
+function renderSpellCheckPanel() {
+  const text = el("artContentInput").value;
+  const panel = el("spellCheckPanel");
+  const list = el("spellCheckList");
+  const summary = el("spellCheckSummary");
+  const applyAllBtn = el("applyAllSpellBtn");
+
+  if (!text.trim()) {
+    showToast("검사할 원고 내용을 먼저 입력해 주세요.");
+    return;
+  }
+
+  const issues = analyzeSpellIssues(text);
+  panel.classList.remove("hidden");
+  list.innerHTML = "";
+
+  if (issues.length === 0) {
+    summary.textContent = "맞춤법 검사 결과 (0건)";
+    applyAllBtn.classList.add("hidden");
+    list.innerHTML = `<div class="spell-ok">✅ 기본 맞춤법·띄어쓰기 오류가 발견되지 않았습니다. (정밀 문맥 검사가 필요하면 '부산대 검사기 열기'를 이용해 보세요.)</div>`;
+    return;
+  }
+
+  summary.textContent = `맞춤법·띄어쓰기 교정 제안 (${issues.length}건)`;
+  applyAllBtn.classList.remove("hidden");
+
+  issues.forEach((item) => {
+    const row = document.createElement("div");
+    row.className = "spell-item";
+    const wrongDisplay = item.original === "  " || /^ +$/.test(item.original) ? "(중복 공백)" : item.original;
+    const rightDisplay = item.suggestion === " " ? "(공백 1칸)" : item.suggestion;
+
+    row.innerHTML = `
+      <div class="spell-item-main">
+        <div class="spell-diff">
+          <span class="spell-wrong">${escapeHtml(wrongDisplay)}</span>
+          <span class="spell-arrow">→</span>
+          <span class="spell-right">${escapeHtml(rightDisplay)}</span>
+        </div>
+        <div class="spell-reason">${escapeHtml(item.reason)}</div>
+      </div>
+      <button type="button" class="btn btn-outline btn-sm spell-fix-one">수정 적용</button>
+    `;
+
+    row.querySelector(".spell-fix-one").addEventListener("click", () => {
+      const current = el("artContentInput").value;
+      const before = current.slice(0, item.index);
+      const after = current.slice(item.index + item.original.length);
+      if (current.slice(item.index, item.index + item.original.length) === item.original) {
+        el("artContentInput").value = before + item.suggestion + after;
+      } else {
+        el("artContentInput").value = current.replace(item.original, item.suggestion);
+      }
+      updateCounterUI();
+      setDirty(true);
+      renderSpellCheckPanel();
+      showToast(`'${rightDisplay}'(으)로 수정했습니다.`);
+    });
+
+    list.appendChild(row);
+  });
+}
+
+el("spellCheckBtn").addEventListener("click", renderSpellCheckPanel);
+el("sidebarSpellBtn").addEventListener("click", renderSpellCheckPanel);
+el("closeSpellPanelBtn").addEventListener("click", () => el("spellCheckPanel").classList.add("hidden"));
+
+el("applyAllSpellBtn").addEventListener("click", () => {
+  let text = el("artContentInput").value;
+  let fixedCount = 0;
+  for (const rule of SPELL_RULES) {
+    if (rule.skip) continue;
+    const regex = new RegExp(rule.pattern.source, rule.pattern.flags);
+    const next = text.replace(regex, (...args) => {
+      fixedCount++;
+      return args[0].replace(new RegExp(rule.pattern.source), rule.replace);
+    });
+    text = next;
+  }
+  el("artContentInput").value = text;
+  updateCounterUI();
+  setDirty(true);
+  renderSpellCheckPanel();
+  showToast(`교정 제안 ${fixedCount}건을 일괄 적용했습니다.`);
+});
+
+el("openExternalSpellerBtn").addEventListener("click", async () => {
+  const text = el("artContentInput").value;
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast("원고 본문을 복사했습니다. 열린 검사기에 붙여넣기(Ctrl+V)하세요.");
+  } catch {}
+  window.open("https://nara-speller.co.kr/speller/", "_blank", "noopener");
+});

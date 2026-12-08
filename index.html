@@ -122,8 +122,28 @@
             <textarea
               id="artContentInput"
               rows="18"
+              spellcheck="true"
               placeholder="이곳에 원고 내용을 작성하거나 붙여넣으세요..."
             ></textarea>
+            <div class="editor-inline-bar">
+              <div class="inline-count-text">
+                공백 포함 글자수: <strong id="inlineWithSpaces">0</strong>자
+                <span class="inline-sep">·</span>
+                공백 제외 글자수: <strong id="inlineWithoutSpaces">0</strong>자
+              </div>
+              <button type="button" id="spellCheckBtn" class="btn btn-secondary btn-sm">🔍 맞춤법 검사</button>
+            </div>
+            <div id="spellCheckPanel" class="spellcheck-panel hidden">
+              <div class="spellcheck-header">
+                <strong id="spellCheckSummary">맞춤법 검사 결과</strong>
+                <div class="spellcheck-header-actions">
+                  <button type="button" id="applyAllSpellBtn" class="btn btn-primary btn-sm hidden">모두 수정</button>
+                  <button type="button" id="openExternalSpellerBtn" class="btn btn-outline btn-sm">부산대 검사기 열기</button>
+                  <button type="button" id="closeSpellPanelBtn" class="btn btn-outline btn-sm">닫기</button>
+                </div>
+              </div>
+              <div id="spellCheckList" class="spellcheck-list"></div>
+            </div>
           </div>
 
           <div class="form-group">
@@ -176,6 +196,7 @@
           <div class="card tools-card">
             <h3>원고 도구</h3>
             <div class="tools-stack">
+              <button id="sidebarSpellBtn" class="btn btn-secondary btn-full">🔍 맞춤법 검사</button>
               <button id="copyTextBtn" class="btn btn-outline btn-full">본문 복사하기</button>
               <button id="downloadTxtBtn" class="btn btn-outline btn-full">TXT 파일로 내려받기</button>
               <button id="changeArtPwBtn" class="btn btn-outline btn-full">이 글의 암호 변경</button>

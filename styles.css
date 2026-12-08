@@ -657,3 +657,119 @@ textarea {
   z-index: 100;
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
 }
+
+/* Inline Counter Bar & Spell Check Panel */
+.editor-inline-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  padding: 10px 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.inline-count-text {
+  color: var(--ink-muted);
+}
+
+.inline-count-text strong {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.inline-sep {
+  margin: 0 6px;
+}
+
+.spellcheck-panel {
+  margin-top: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.spellcheck-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.spellcheck-header-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.spellcheck-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.spell-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.spell-item-main {
+  flex: 1;
+  min-width: 200px;
+}
+
+.spell-diff {
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 3px;
+}
+
+.spell-wrong {
+  color: var(--danger);
+  background: var(--danger-soft);
+  padding: 1px 6px;
+  border-radius: 4px;
+  text-decoration: line-through;
+}
+
+.spell-arrow {
+  margin: 0 6px;
+  color: var(--ink-muted);
+}
+
+.spell-right {
+  color: var(--success);
+  background: var(--success-soft);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.spell-reason {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.spell-ok {
+  background: var(--success-soft);
+  color: var(--success);
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
