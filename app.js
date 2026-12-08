@@ -16,6 +16,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const DEFAULT_EDITOR_PASSWORD = "dream2026";
+const DEFAULT_CATEGORIES = ["커버스토리", "에세이", "인터뷰", "칼럼", "책소개", "기타"];
 const LS_FB_KEY = "td_firebase_config";
 const SS_SESSION_KEY = "td_unlocked_session";
 
@@ -24,6 +25,7 @@ const state = {
   connected: false,
   session: loadLocalSession(),
   issues: [],
+  categories: [...DEFAULT_CATEGORIES],
   currentIssueId: null,
   currentIssue: null,
   articles: [],
@@ -224,6 +226,21 @@ async function ensureSeedData() {
       updated_at: now,
     });
   }
+
+  // Ensure categories doc
+  const catRef = doc(db, "settings", "categories");
+  const catSnap = await getDoc(catRef);
+  if (!catSnap.exists()) {
+    await setDoc(catRef, {
+      items: DEFAULT_CATEGORIES,
+      updated_at: now,
+    });
+    state.categories = [...DEFAULT_CATEGORIES];
+  } else {
+    const items = catSnap.data().items;
+    state.categories = Array.isArray(items) && items.length > 0 ? items : [...DEFAULT_CATEGORIES];
+  }
+  populateAllCategorySelects();
 }
 
 // UI Session state
@@ -231,6 +248,7 @@ function renderSessionUI() {
   const isEditor = state.session.editor;
   el("editorBadge").classList.toggle("hidden", !isEditor);
   el("fbStatusBadge").classList.toggle("hidden", !isEditor);
+  el("manageCategoriesBtn").classList.toggle("hidden", !isEditor || !state.connected);
   el("fbConfigBtn").classList.toggle("hidden", !isEditor);
   el("changeEditorPwBtn").classList.toggle("hidden", !isEditor || !state.connected);
   el("addIssueBtn").classList.toggle("hidden", !isEditor || !state.connected);
@@ -462,7 +480,7 @@ async function openArticleEditor(articleId) {
   window.location.hash = `article=${articleId}`;
   el("editorIssueLabel").textContent = `회차: ${issue ? issue.title : ""}`;
   el("artTitleInput").value = data.title || "";
-  el("artCategoryInput").value = data.category || "";
+  populateCategorySelect(el("artCategoryInput"), data.category || "");
   el("artAuthorInput").value = data.author_name || "";
   el("artStatusSelect").value = data.status || "draft";
   el("artContentInput").value = data.content || "";
@@ -624,7 +642,7 @@ function openNewArticleModal() {
   }
   el("newArtTitle").value = "";
   el("newArtAuthor").value = "";
-  el("newArtCategory").value = "";
+  populateCategorySelect(el("newArtCategory"), state.categories[0] || "");
   el("newArtPassword").value = "";
   el("newArtError").classList.add("hidden");
   openModal("newArticleModal");
@@ -1306,5 +1324,131 @@ el("artFileInput").addEventListener("change", async (e) => {
     showToast(`첨부 실패: ${err.message}`);
   } finally {
     statusEl.textContent = "";
+  }
+});
+
+// ==========================================
+// 코너 / 분야 드롭다운 및 편집자 관리
+// ==========================================
+function populateCategorySelect(selectEl, selectedValue = "") {
+  if (!selectEl) return;
+  selectEl.innerHTML = "";
+  const list = [...state.categories];
+  if (selectedValue && !list.includes(selectedValue)) {
+    list.push(selectedValue);
+  }
+  if (list.length === 0) {
+    const opt = document.createElement("option");
+    opt.value = "";
+    opt.textContent = "일반 원고";
+    selectEl.appendChild(opt);
+    return;
+  }
+  list.forEach((cat) => {
+    const opt = document.createElement("option");
+    opt.value = cat;
+    opt.textContent = cat;
+    selectEl.appendChild(opt);
+  });
+  selectEl.value = selectedValue && list.includes(selectedValue) ? selectedValue : list[0];
+}
+
+function populateAllCategorySelects() {
+  populateCategorySelect(el("newArtCategory"), el("newArtCategory")?.value || state.categories[0] || "");
+  populateCategorySelect(el("artCategoryInput"), el("artCategoryInput")?.value || state.currentArticle?.category || "");
+}
+
+let editingCategoriesDraft = [];
+
+function renderCategoryEditList() {
+  const listEl = el("categoryEditList");
+  listEl.innerHTML = "";
+
+  if (editingCategoriesDraft.length === 0) {
+    listEl.innerHTML = `<span class="hint-text">등록된 코너가 없습니다. 위에서 새 코너를 추가해 주세요.</span>`;
+    return;
+  }
+
+  editingCategoriesDraft.forEach((cat, idx) => {
+    const row = document.createElement("div");
+    row.className = "category-edit-item";
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.value = cat;
+    input.addEventListener("input", () => {
+      editingCategoriesDraft[idx] = input.value;
+    });
+
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "btn btn-danger-outline btn-sm";
+    delBtn.textContent = "삭제";
+    delBtn.addEventListener("click", () => {
+      editingCategoriesDraft.splice(idx, 1);
+      renderCategoryEditList();
+    });
+
+    row.appendChild(input);
+    row.appendChild(delBtn);
+    listEl.appendChild(row);
+  });
+}
+
+el("manageCategoriesBtn").addEventListener("click", () => {
+  if (!state.session.editor) return;
+  editingCategoriesDraft = [...state.categories];
+  el("newCategoryItemInput").value = "";
+  el("categoryError").classList.add("hidden");
+  renderCategoryEditList();
+  openModal("categoryModal");
+});
+
+function addDraftCategory() {
+  const val = el("newCategoryItemInput").value.trim();
+  if (!val) return;
+  if (editingCategoriesDraft.includes(val)) {
+    el("categoryError").textContent = "이미 등록된 코너 이름입니다.";
+    el("categoryError").classList.remove("hidden");
+    return;
+  }
+  el("categoryError").classList.add("hidden");
+  editingCategoriesDraft.push(val);
+  el("newCategoryItemInput").value = "";
+  renderCategoryEditList();
+}
+
+el("addCategoryItemBtn").addEventListener("click", addDraftCategory);
+el("newCategoryItemInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    addDraftCategory();
+  }
+});
+
+el("saveCategoriesBtn").addEventListener("click", async () => {
+  const cleaned = editingCategoriesDraft.map((s) => s.trim()).filter(Boolean);
+  const unique = [...new Set(cleaned)];
+  const errEl = el("categoryError");
+  errEl.classList.add("hidden");
+
+  if (unique.length === 0) {
+    errEl.textContent = "최소 1개 이상의 코너/분야를 남겨 주세요.";
+    errEl.classList.remove("hidden");
+    return;
+  }
+
+  try {
+    await setDoc(doc(state.db, "settings", "categories"), {
+      items: unique,
+      updated_at: new Date().toISOString(),
+    });
+    state.categories = unique;
+    populateAllCategorySelects();
+    closeAllModals();
+    showToast("코너/분야 목록이 저장되었습니다.");
+  } catch (err) {
+    errEl.textContent = `저장 실패: ${err.message}`;
+    errEl.classList.remove("hidden");
   }
 });

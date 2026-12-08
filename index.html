@@ -18,6 +18,7 @@
       </div>
       <div class="header-actions">
         <span id="fbStatusBadge" class="meta-pill hidden">Firebase 미연결</span>
+        <button id="manageCategoriesBtn" class="btn btn-outline btn-sm hidden">코너 관리</button>
         <button id="fbConfigBtn" class="btn btn-outline btn-sm hidden">DB 설정</button>
         <button id="changeEditorPwBtn" class="btn btn-outline btn-sm hidden">암호 변경</button>
         <span id="editorBadge" class="editor-badge hidden">편집자 모드</span>
@@ -97,7 +98,7 @@
             </div>
             <div class="form-group">
               <label for="artCategoryInput">코너 / 분야</label>
-              <input type="text" id="artCategoryInput" placeholder="예: 커버스토리, 에세이, 인터뷰" />
+              <select id="artCategoryInput"></select>
             </div>
           </div>
 
@@ -303,7 +304,7 @@
         </div>
         <div class="form-group">
           <label for="newArtCategory">코너 / 분야</label>
-          <input type="text" id="newArtCategory" placeholder="예: 에세이, 칼럼, 인터뷰" />
+          <select id="newArtCategory"></select>
         </div>
         <div class="form-group">
           <label for="newArtPassword">페이지 접근 암호 (4자 이상) *</label>
@@ -395,6 +396,25 @@
           <button type="submit" class="btn btn-primary">암호 변경</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- 모달: 코너 / 분야 관리 (편집자 전용) -->
+  <div id="categoryModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop"></div>
+    <div class="modal-box" style="max-width: 460px;">
+      <h3>코너 / 분야 목록 편집</h3>
+      <p class="modal-desc">필진이 글을 등록하거나 수정할 때 선택할 수 있는 코너/분야 드롭다운 항목을 관리합니다.</p>
+      <div class="category-add-row">
+        <input type="text" id="newCategoryItemInput" placeholder="새 코너 이름 (예: 독후감, 포토에세이)" />
+        <button type="button" id="addCategoryItemBtn" class="btn btn-secondary btn-sm">추가</button>
+      </div>
+      <div id="categoryEditList" class="category-edit-list"></div>
+      <p id="categoryError" class="form-error hidden"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline modal-close">취소</button>
+        <button type="button" id="saveCategoriesBtn" class="btn btn-primary">저장하기</button>
+      </div>
     </div>
   </div>
 

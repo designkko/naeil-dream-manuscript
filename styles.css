@@ -913,3 +913,35 @@ textarea {
   display: flex;
   gap: 6px;
 }
+
+/* Category Management Modal */
+.category-add-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.category-add-row input {
+  flex: 1;
+}
+
+.category-edit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+  margin-bottom: 8px;
+}
+
+.category-edit-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.category-edit-item input {
+  flex: 1;
+  padding: 7px 10px;
+  font-size: 14px;
+}
