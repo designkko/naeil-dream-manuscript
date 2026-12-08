@@ -48,7 +48,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
 .brand {
@@ -84,7 +85,9 @@ body {
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .editor-badge {
@@ -94,6 +97,7 @@ body {
   font-weight: 700;
   padding: 5px 10px;
   border-radius: 999px;
+  white-space: nowrap;
 }
 
 /* Container */
@@ -115,6 +119,7 @@ body {
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.15s ease;
   font-family: inherit;
 }
@@ -250,6 +255,7 @@ body {
   font-weight: 600;
   padding: 4px 10px;
   border-radius: 999px;
+  white-space: nowrap;
 }
 
 .issue-info-actions {
