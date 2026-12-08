@@ -17,8 +17,8 @@
         </div>
       </div>
       <div class="header-actions">
-        <span id="fbStatusBadge" class="meta-pill">Firebase 미연결</span>
-        <button id="fbConfigBtn" class="btn btn-outline btn-sm">DB 설정</button>
+        <span id="fbStatusBadge" class="meta-pill hidden">Firebase 미연결</span>
+        <button id="fbConfigBtn" class="btn btn-outline btn-sm hidden">DB 설정</button>
         <span id="editorBadge" class="editor-badge hidden">편집자 모드</span>
         <button id="editorAuthBtn" class="btn btn-outline">편집자 로그인</button>
       </div>
@@ -61,6 +61,11 @@
           <button id="editIssueBtn" class="btn btn-outline btn-sm hidden">회차 수정</button>
           <button id="newArticleBtn" class="btn btn-primary">+ 새 글 등록하기</button>
         </div>
+      </div>
+
+      <div id="emptyIssues" class="empty-state hidden">
+        <p>아직 등록된 호수(회차)가 없습니다.<br />편집자 로그인 후 호수를 등록해 주세요.</p>
+        <button id="emptyAddIssueBtn" class="btn btn-primary hidden">+ 새 호수 등록하기</button>
       </div>
 
       <div id="articleList" class="article-grid"></div>
@@ -278,8 +283,8 @@
       <h3 id="issueModalTitle">새 회차 등록</h3>
       <form id="issueForm">
         <div class="form-group">
-          <label for="issueTitleInput">회차 이름 *</label>
-          <input type="text" id="issueTitleInput" placeholder="예: 제2호 (2027년 신년호)" required />
+          <label for="issueTitleInput">호수 / 회차 이름 *</label>
+          <input type="text" id="issueTitleInput" placeholder="예: 제1호, 2026년 12월호" required />
         </div>
         <div class="form-group">
           <label for="issueDescInput">회차 안내 문구</label>
@@ -320,8 +325,11 @@
         </div>
         <p id="editorLoginError" class="form-error hidden"></p>
         <div class="modal-actions">
-          <button type="button" class="btn btn-outline modal-close">취소</button>
-          <button type="submit" class="btn btn-primary">로그인</button>
+          <button type="button" id="editorModalDbBtn" class="btn btn-outline btn-sm">DB 설정</button>
+          <div class="modal-actions-right">
+            <button type="button" class="btn btn-outline modal-close">취소</button>
+            <button type="submit" class="btn btn-primary">로그인</button>
+          </div>
         </div>
       </form>
     </div>

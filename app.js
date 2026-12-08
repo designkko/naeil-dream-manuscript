@@ -222,39 +222,16 @@ async function ensureSeedData() {
       updated_at: now,
     });
   }
-
-  // Seed sample issue + article if no issues exist
-  const issuesSnap = await getDocs(collection(db, "issues"));
-  if (issuesSnap.empty) {
-    const issueRef = await addDoc(collection(db, "issues"), {
-      title: "제1호 (창간호)",
-      description: "내일의꿈 창간호 원고 접수 공간입니다.",
-      deadline: "2026-12-31",
-      target_chars: 2000,
-      sort_order: 1,
-      created_at: now,
-    });
-
-    await addDoc(collection(db, "articles"), {
-      issue_id: issueRef.id,
-      title: "내일을 여는 이야기 (예시)",
-      author_name: "홍길동",
-      category: "커버스토리",
-      content: "이 글은 예시 원고입니다. 암호(1234)를 입력하여 내용을 수정하거나 새 글을 등록해 보세요.",
-      editor_note: "",
-      status: "draft",
-      password_hash: await hashPassword("1234"),
-      created_at: now,
-      updated_at: now,
-    });
-  }
 }
 
 // UI Session state
 function renderSessionUI() {
   const isEditor = state.session.editor;
   el("editorBadge").classList.toggle("hidden", !isEditor);
+  el("fbStatusBadge").classList.toggle("hidden", !isEditor);
+  el("fbConfigBtn").classList.toggle("hidden", !isEditor);
   el("addIssueBtn").classList.toggle("hidden", !isEditor || !state.connected);
+  el("emptyAddIssueBtn").classList.toggle("hidden", !isEditor || !state.connected);
   el("editIssueBtn").classList.toggle("hidden", !isEditor);
   el("exportIssueBtn").classList.toggle("hidden", !isEditor);
   el("editorAuthBtn").textContent = isEditor ? "편집자 로그아웃" : "편집자 로그인";
@@ -288,8 +265,10 @@ async function loadIssues(selectIssueId = null) {
     el("issueInfoCard").classList.add("hidden");
     el("articleList").innerHTML = "";
     el("emptyArticles").classList.add("hidden");
+    el("emptyIssues").classList.remove("hidden");
     return;
   }
+  el("emptyIssues").classList.add("hidden");
 
   const targetId =
     selectIssueId && state.issues.some((i) => i.id === selectIssueId)
@@ -739,9 +718,9 @@ el("editorLoginForm").addEventListener("submit", async (e) => {
 });
 
 // Issue Create / Edit / Delete / Export
-el("addIssueBtn").addEventListener("click", () => {
+function openNewIssueModal() {
   state.editingIssueId = null;
-  el("issueModalTitle").textContent = "새 회차 등록";
+  el("issueModalTitle").textContent = "새 회차(호수) 등록";
   el("issueTitleInput").value = "";
   el("issueDescInput").value = "";
   el("issueDeadlineInput").value = "";
@@ -750,7 +729,10 @@ el("addIssueBtn").addEventListener("click", () => {
   el("issueError").classList.add("hidden");
   openModal("issueModal");
   setTimeout(() => el("issueTitleInput").focus(), 50);
-});
+}
+
+el("addIssueBtn").addEventListener("click", openNewIssueModal);
+el("emptyAddIssueBtn").addEventListener("click", openNewIssueModal);
 
 el("editIssueBtn").addEventListener("click", () => {
   if (!state.currentIssue) return;
@@ -850,6 +832,10 @@ function openFbConfigModal() {
 
 el("fbConfigBtn").addEventListener("click", openFbConfigModal);
 el("openSetupBtn").addEventListener("click", openFbConfigModal);
+el("editorModalDbBtn").addEventListener("click", () => {
+  closeAllModals();
+  openFbConfigModal();
+});
 
 el("fbConfigForm").addEventListener("submit", async (e) => {
   e.preventDefault();
