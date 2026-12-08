@@ -1,17 +1,9 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 내일의꿈 원고 제출 앱용 기본 Firestore 규칙
-    // 주의: 누구나 글을 등록하고 암호를 검증할 수 있도록 읽기/쓰기를 허용합니다.
-    // 더 엄격한 보안이 필요할 경우 Firebase Authentication과 Cloud Functions를 연동하세요.
-    match /issues/{issueId} {
-      allow read, write: if true;
-    }
-    match /articles/{articleId} {
-      allow read, write: if true;
-    }
-    match /settings/{docId} {
-      allow read, write: if true;
+    match /{document=**} {
+      allow read, write: if request.time < timestamp.date(2030, 12, 31);
     }
   }
 }
